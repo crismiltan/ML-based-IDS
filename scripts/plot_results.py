@@ -1,4 +1,4 @@
-"""Draw the comparison charts. Needs the "plots" extra."""
+"""Draw the comparison chart. Needs the "plots" extra."""
 
 import argparse
 import csv
@@ -14,33 +14,27 @@ from matplotlib.path import Path as Shape
 
 from ml_ids.detector import Detector
 from ml_ids.evaluate import evaluate
-from ml_ids.labels import BENIGN, Schedule
+from ml_ids.labels import Schedule
 
 INK, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
-COLORS = {"rules": "#257de0", "model": "#f47230"}
-ORDER = ("sT", "sR", "sV", "sS", "sU", "sO", "firewall_on")
+COLORS = {"knn": "#257de0", "forest": "#f47230", "rules": "#00b894"}
+GROUPS = (("sS", "sT", "sV", "sR"), ("ddos",), ("sU",), ("firewall_on",), ("sO",), ("botnet",))
 TEXT = {
     "en": {
         "percent": "{:.0f}%",
-        "thousand": "1,000",
-        "scans": ("Connect (sT)", "RPC (sR)", "Version (sV)", "SYN (sS)", "UDP (sU)", "IP protocol (sO)", "Behind firewall"),
-        "methods": {"rules": "Basic rules", "model": "Isolation Forest"},
-        "recall": "Basic rules match or beat the model on every scan type",
-        "recall_sub": "Share of 30-second scan windows detected (number of windows in brackets)",
-        "ports": "Fast scans stand out; scans behind the firewall look normal",
-        "ports_sub": "Ports tried on one host in 30 seconds, median by scan type (log scale)",
-        "limit": "Monday's maximum, normal traffic: {}",
+        "thousands": ",",
+        "groups": ("TCP scans", "DDoS", "UDP scan", "Behind firewall", "IP protocol scan", "Botnet"),
+        "methods": {"knn": "k-nearest neighbours", "forest": "Isolation Forest", "rules": "Basic rules"},
+        "title": "kNN sees the DDoS and the fast scans; nothing sees the botnet",
+        "subtitle": "Share of 30-second attack windows detected (number of windows in brackets)",
     },
     "es": {
         "percent": "{:.0f} %",
-        "thousand": "1.000",
-        "scans": ("Connect (sT)", "RPC (sR)", "Versión (sV)", "SYN (sS)", "UDP (sU)", "Protocolo IP (sO)", "Con cortafuegos"),
-        "methods": {"rules": "Reglas básicas", "model": "Isolation Forest"},
-        "recall": "Las reglas igualan o superan al modelo en todos los escaneos",
-        "recall_sub": "Ventanas de escaneo de 30 segundos detectadas (entre paréntesis, cuántas hay)",
-        "ports": "Los escaneos rápidos destacan; con cortafuegos parecen tráfico normal",
-        "ports_sub": "Puertos probados en un equipo en 30 segundos, mediana por escaneo (escala logarítmica)",
-        "limit": "Máximo del lunes, tráfico normal: {}",
+        "thousands": ".",
+        "groups": ("Escaneos TCP", "DDoS", "Escaneo UDP", "Con cortafuegos", "Protocolo IP", "Botnet"),
+        "methods": {"knn": "k vecinos (kNN)", "forest": "Isolation Forest", "rules": "Reglas básicas"},
+        "title": "kNN ve el DDoS y los escaneos rápidos; la botnet no la ve nadie",
+        "subtitle": "Ventanas de ataque de 30 segundos detectadas (entre paréntesis, cuántas hay)",
     },
 }
 
@@ -81,61 +75,49 @@ def canvas(title: str, subtitle: str, names: list[str]):
 
 def plot_recall(results: list[dict], text: dict, target: Path) -> None:
     by_key = {(row["method"], row["scan"]): row for row in results}
-    names = [f"{n} ({by_key['model', s]['windows']})" for n, s in zip(text["scans"], ORDER)]
-    figure, ax = canvas(text["recall"], text["recall_sub"], names)
+
+    def windows(group: tuple[str, ...]) -> int:
+        return sum(by_key["knn", scan]["windows"] for scan in group)
+
+    def recall(method: str, group: tuple[str, ...]) -> float:
+        found = sum(by_key[method, s]["recall"] * by_key[method, s]["windows"] for s in group)
+        return found / windows(group)
+
+    names = [
+        f"{name} ({windows(group):,})".replace(",", text["thousands"])
+        for name, group in zip(text["groups"], GROUPS)
+    ]
+    figure, ax = canvas(text["title"], text["subtitle"], names)
     ax.set_xlim(0, 1.08)
     ax.set_xticks(np.arange(0, 1.01, 0.25), [text["percent"].format(t) for t in range(0, 101, 25)])
-    for i, scan in enumerate(ORDER):
-        for method, offset in (("rules", -0.18), ("model", 0.18)):
-            value = by_key[method, scan]["recall"]
-            if value:
-                bar(ax, i + offset, 0, value, 0.32, COLORS[method])
-            ax.text(value + 0.012, i + offset, text["percent"].format(value * 100), va="center", fontsize=9, color=INK)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=COLORS[m]) for m in ("rules", "model")]
+    for i, group in enumerate(GROUPS):
+        for method, offset in zip(COLORS, (-0.27, 0, 0.27)):
+            value = recall(method, group)
+            if value > 0.01:
+                bar(ax, i + offset, 0, value, 0.24, COLORS[method])
+            ax.text(
+                value + 0.012, i + offset, text["percent"].format(value * 100),
+                va="center", fontsize=8.5, color=INK,
+            )
+    handles = [plt.Rectangle((0, 0), 1, 1, color=color) for color in COLORS.values()]
     figure.legend(
-        handles, [text["methods"][m] for m in ("rules", "model")], loc="center left",
-        bbox_to_anchor=(0.02, 0.825), ncols=2, frameon=False, fontsize=10, labelcolor=INK,
+        handles, [text["methods"][method] for method in COLORS], loc="center left",
+        bbox_to_anchor=(0.02, 0.825), ncols=3, frameon=False, fontsize=10, labelcolor=INK,
         handlelength=1, handleheight=1,
     )
     figure.savefig(target)
     plt.close(figure)
 
 
-def plot_ports(monday: list[dict], friday: list[dict], text: dict, target: Path) -> None:
-    limit = max(float(row["max_ports_per_host"]) for row in monday)
-    figure, ax = canvas(text["ports"], text["ports_sub"], list(text["scans"]))
-    ax.set_xscale("log")
-    ax.set_xlim(0.8, 2000)
-    ax.set_xticks([1, 10, 100, 1000], ["1", "10", "100", text["thousand"]])
-    ax.minorticks_off()
-    ax.axvline(limit, color=MUTED, linewidth=1.5, linestyle=(0, (4, 2.7)), zorder=1)
-    ax.text(limit * 1.08, -0.62, text["limit"].format(f"{limit:.0f}"), fontsize=9, color=MUTED, va="bottom")
-    for i, scan in enumerate(ORDER):
-        value = np.median([float(r["max_ports_per_host"]) for r in friday if r["label"] == scan])
-        ax.plot(value, i, "o", markersize=10, color=COLORS["rules"], markeredgecolor="white", markeredgewidth=1.5, zorder=3)
-        ax.text(value * 1.18, i, f"{value:.0f}", va="center", fontsize=9, color=INK)
-    figure.savefig(target)
-    plt.close(figure)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("model", "monday", "friday", "schedule", "folder"):
+    for name in ("model", "table", "schedule", "folder"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
-    detector, schedule = Detector.load(args.model), Schedule.load(args.schedule)
-    monday, friday = read(args.monday), read(args.friday)
-    size = detector.window_seconds
-    kept = [
-        row for row in friday
-        if row["label"] != BENIGN
-        and not schedule.is_excluded(int(row["window_start"]), int(row["window_start"]) + size)
-    ]
-    results = evaluate(detector, friday, schedule)
+    results = evaluate(Detector.load(args.model), read(args.table), Schedule.load(args.schedule))
     args.folder.mkdir(parents=True, exist_ok=True)
     for language, text in TEXT.items():
         plot_recall(results, text, args.folder / f"recall_{language}.png")
-        plot_ports(monday, kept, text, args.folder / f"ports_{language}.png")
 
 
 if __name__ == "__main__":

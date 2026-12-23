@@ -53,3 +53,10 @@ def test_a_dos_marks_the_victim_and_a_scan_does_not():
     assert schedule.marks(at("16:00:00"), ATTACKER, VICTIM) == [(ATTACKER, "ddos"), (VICTIM, "ddos")]
     assert schedule.marks(at("14:52:00"), ATTACKER, VICTIM) == [(ATTACKER, "sS")]
     assert schedule.marks(at("16:00:00"), "192.168.10.8", VICTIM) == []
+
+
+def test_hosts_calling_a_control_server_are_infected():
+    schedule = Schedule.load(CONFIG)
+    server = "205.174.165.73"
+    assert schedule.marks(at("16:30:00"), "192.168.10.15", server) == [("192.168.10.15", "botnet")]
+    assert schedule.marks(at("16:30:00"), server, "192.168.10.15") == []

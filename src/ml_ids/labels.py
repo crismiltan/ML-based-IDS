@@ -1,4 +1,4 @@
-"""Label traffic from a schedule of known scans. Used for evaluation only.
+"""Label traffic from a schedule of known attacks. Used for evaluation only.
 
 IP addresses are used here to know the ground truth. They must never be passed
 to the model as features.
@@ -29,7 +29,9 @@ class Schedule:
         victims: set[str],
         scans: list[Scan],
         excluded: list[tuple[float, float]] | None = None,
+        control_servers: dict[str, str] | None = None,
     ):
+        self.control_servers = control_servers or {}  # address -> label of who calls it
         self.excluded = excluded or []
         self.attackers = {str(ip_address(ip)) for ip in attackers}
         self.victims = {str(ip_address(ip)) for ip in victims}
@@ -52,7 +54,13 @@ class Schedule:
 
         scans = [Scan(entry["label"], *span(entry), entry.get("mark_victim", False)) for entry in raw["scans"]]
         excluded = [span(entry) for entry in raw.get("exclude", [])]
-        return cls(set(raw["attackers"]), set(raw["victims"]), scans, excluded)
+        return cls(
+            set(raw["attackers"]),
+            set(raw["victims"]),
+            scans,
+            excluded,
+            raw.get("control_servers"),
+        )
 
     def label(self, timestamp: float, src: str, dst: str) -> str:
         """Return the attack that a packet belongs to, or "benign"."""
@@ -61,6 +69,8 @@ class Schedule:
 
     def marks(self, timestamp: float, src: str, dst: str) -> list[tuple[str, str]]:
         """Return the (host, label) pairs that a packet gives evidence for."""
+        if dst in self.control_servers:
+            return [(src, self.control_servers[dst])]
         scan = self._find(timestamp, src, dst)
         if scan is None:
             return []

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ml-ids"
 version = "0.1.0"
-description = "Port-scan and anomaly detection on PCAP captures: Isolation Forest vs. basic rules"
+description = "Anomaly-based intrusion detection on PCAP captures: kNN, Isolation Forest and basic rules"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
