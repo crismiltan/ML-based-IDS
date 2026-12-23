@@ -19,6 +19,7 @@ class Scan(NamedTuple):
     label: str
     start: float
     end: float
+    mark_victim: bool = False  # in a DoS, the host under attack is worth an alert too
 
 
 class Schedule:
@@ -49,18 +50,29 @@ class Schedule:
         def span(entry: dict) -> tuple[float, float]:
             return local(entry["start"]).timestamp(), (local(entry["end"]) + _MINUTE).timestamp()
 
-        scans = [Scan(entry["label"], *span(entry)) for entry in raw["scans"]]
+        scans = [Scan(entry["label"], *span(entry), entry.get("mark_victim", False)) for entry in raw["scans"]]
         excluded = [span(entry) for entry in raw.get("exclude", [])]
         return cls(set(raw["attackers"]), set(raw["victims"]), scans, excluded)
 
     def label(self, timestamp: float, src: str, dst: str) -> str:
-        """Return the scan type of a packet sent by the attacker, or "benign"."""
+        """Return the attack that a packet belongs to, or "benign"."""
+        scan = self._find(timestamp, src, dst)
+        return scan.label if scan else BENIGN
+
+    def marks(self, timestamp: float, src: str, dst: str) -> list[tuple[str, str]]:
+        """Return the (host, label) pairs that a packet gives evidence for."""
+        scan = self._find(timestamp, src, dst)
+        if scan is None:
+            return []
+        return [(host, scan.label) for host in ((src, dst) if scan.mark_victim else (src,))]
+
+    def _find(self, timestamp: float, src: str, dst: str) -> Scan | None:
         if src not in self.attackers or dst not in self.victims:
-            return BENIGN
+            return None
         for scan in self.scans:
             if scan.start <= timestamp < scan.end:
-                return scan.label
-        return BENIGN
+                return scan
+        return None
 
     def is_excluded(self, start: float, end: float) -> bool:
         """Tell if a window touches a period that must be left out of the evaluation."""

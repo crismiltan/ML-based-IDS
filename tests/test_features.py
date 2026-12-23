@@ -98,7 +98,7 @@ def test_labels_mark_only_the_scanner():
         tcp(1, SCANNER, 50000, SERVER, 1, SYN),
         tcp(2, CLIENT, 40000, SERVER, 443, SYN),
     ]
-    rows = extract(packets, labeller=lambda ts, src, dst: "sS" if src == SCANNER else "benign")
+    rows = extract(packets, labeller=lambda ts, src, dst: [(src, "sS")] if src == SCANNER else [])
     assert {src: row["label"] for src, row in by_source(rows).items()} == {
         SCANNER: "sS",
         CLIENT: "benign",

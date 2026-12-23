@@ -43,7 +43,7 @@ _GRACE_NS = 5 * _NS  # how long a window waits for late packets
 _IDLE_NS = 300 * _NS  # silence after which a flow is forgotten
 _SYN, _RST, _ACK = 0x02, 0x04, 0x10
 
-Labeller = Callable[[float, str, str], str]
+Labeller = Callable[[float, str, str], list[tuple[str, str]]]  # see Schedule.marks
 FlowKey = tuple[str, int | None, str, int | None, int]
 
 
@@ -106,9 +106,8 @@ def extract(
         elif is_new and headers.tcp_flags is not None:
             flow.odd_start = headers.tcp_flags & (_SYN | _ACK | _RST) != _SYN
         if labeller is not None:
-            label = labeller(ts / _NS, headers.src, headers.dst)
-            if label != BENIGN:
-                window.labels.setdefault(headers.src, Counter())[label] += 1
+            for host, label in labeller(ts / _NS, headers.src, headers.dst):
+                window.labels.setdefault(host, Counter())[label] += 1
 
     for start in sorted(windows):
         yield from _rows(start, windows[start], window_seconds, labeller, all_hosts)
@@ -190,7 +189,7 @@ def write_csv(
     with source.open("rb") as src, target.open("w", newline="", encoding="utf-8") as dst:
         writer = csv.DictWriter(dst, columns)
         writer.writeheader()
-        labeller = schedule.label if schedule else None
+        labeller = schedule.marks if schedule else None
         for row in extract(read_packets(src), window_seconds, labeller, all_hosts):
             writer.writerow(row)
             rows += 1

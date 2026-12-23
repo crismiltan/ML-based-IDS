@@ -44,6 +44,6 @@
     {"label": "sL", "start": "15:25", "end": "15:25"},
     {"label": "sI", "start": "15:26", "end": "15:27"},
     {"label": "b", "start": "15:28", "end": "15:29"},
-    {"label": "ddos", "start": "15:56", "end": "16:16"}
+    {"label": "ddos", "start": "15:56", "end": "16:16", "mark_victim": true}
   ]
 }
