@@ -32,8 +32,7 @@ def test_closed_port_scan():
     for port in range(1, 101):
         packets.append(tcp(port / 10, SCANNER, 50000, SERVER, port, SYN))
         packets.append(tcp(port / 10, SERVER, port, SCANNER, 50000, RST_ACK))
-    [row] = extract(packets, 60)
-    assert row["src"] == SCANNER
+    row = by_source(extract(packets, 60))[SCANNER]
     assert row["distinct_ports"] == row["max_ports_per_host"] == 100
     assert row["distinct_hosts"] == 1
     assert row["flows_per_second"] == pytest.approx(100 / 60)
@@ -42,23 +41,36 @@ def test_closed_port_scan():
 
 
 def test_filtered_scan_with_odd_flags():
-    [row] = extract(tcp(1, SCANNER, 50000, SERVER, port, XMAS) for port in range(1, 11))
+    packets = [tcp(1, SCANNER, 50000, SERVER, port, XMAS) for port in range(1, 11)]
+    row = by_source(extract(packets))[SCANNER]
     assert (row["unanswered_ratio"], row["odd_start_ratio"]) == (1, 1)
 
 
-def test_server_answering_clients_gets_no_row():
+def test_server_answering_clients_does_not_look_like_a_scanner():
     packets = []
     for port in range(40000, 40050):
         packets.append(tcp(1, CLIENT, port, SERVER, 443, SYN))
         packets.append(tcp(2, SERVER, 443, CLIENT, port, SYN_ACK))
     rows = by_source(extract(packets))
-    assert set(rows) == {CLIENT}
     assert rows[CLIENT]["distinct_ports"] == 1
+    assert rows[SERVER]["distinct_ports"] == rows[SERVER]["flows_per_second"] == 0
+
+
+def test_many_sources_hitting_one_server():
+    attackers = [f"10.0.1.{i}" for i in range(1, 101)]
+    packets = [tcp(1, ip, port, SERVER, 80, SYN) for ip in attackers for port in (1000, 1001, 1002)]
+    rows = by_source(extract(packets, 60))
+    assert rows[SERVER]["received_per_second"] == 5  # 300 connections in 60 s
+    assert rows[SERVER]["distinct_sources"] == 100
+    assert rows[attackers[0]]["flows_per_second"] == 3 / 60
+    assert rows[attackers[0]]["received_per_second"] == 0
 
 
 def test_syn_ack_without_its_syn_is_credited_to_the_client():
-    [row] = extract([tcp(1, SERVER, 443, CLIENT, 40000, SYN_ACK)])
-    assert (row["src"], row["odd_start_ratio"]) == (CLIENT, 0)
+    rows = by_source(extract([tcp(1, SERVER, 443, CLIENT, 40000, SYN_ACK)]))
+    assert rows[CLIENT]["flows_per_second"] > 0
+    assert rows[CLIENT]["odd_start_ratio"] == 0
+    assert rows[SERVER]["received_per_second"] > 0
 
 
 def test_flow_direction_survives_a_window_change():
@@ -67,7 +79,7 @@ def test_flow_direction_survives_a_window_change():
         tcp(70, SERVER, 443, CLIENT, 40000, ACK),
         tcp(71, CLIENT, 40000, SERVER, 443, ACK),
     ]
-    rows = list(extract(packets, 60))
+    rows = [row for row in extract(packets, 60) if row["src"] == CLIENT]
     assert [(r["src"], r["odd_start_ratio"]) for r in rows] == [(CLIENT, 0), (CLIENT, 0)]
 
 
@@ -77,7 +89,8 @@ def test_slightly_late_packets_stay_in_their_window():
         tcp(62, CLIENT, 1000, SERVER, 2, SYN),
         tcp(59.5, CLIENT, 1000, SERVER, 3, SYN),
     ]
-    assert [row["distinct_ports"] for row in extract(packets, 60)] == [2, 1]
+    rows = [row for row in extract(packets, 60) if row["src"] == CLIENT]
+    assert [row["distinct_ports"] for row in rows] == [2, 1]
 
 
 def test_labels_mark_only_the_scanner():
@@ -89,10 +102,11 @@ def test_labels_mark_only_the_scanner():
     assert {src: row["label"] for src, row in by_source(rows).items()} == {
         SCANNER: "sS",
         CLIENT: "benign",
+        SERVER: "benign",
     }
 
 
 def test_addresses_are_not_features():
-    [row] = extract([tcp(1, CLIENT, 1000, SERVER, 1, SYN)])
+    row = next(extract([tcp(1, CLIENT, 1000, SERVER, 1, SYN)]))
     assert set(row) == set(METADATA) | set(FEATURES)
     assert not set(METADATA) & set(FEATURES)

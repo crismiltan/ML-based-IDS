@@ -1,7 +1,8 @@
-"""Turn a capture into one row of behaviour per source host and time window.
+"""Turn a capture into one row of behaviour per host and time window.
 
-Only the flows that a host starts count towards its row. Otherwise a busy server
-answering many clients would look like it is scanning their ephemeral ports.
+The flows that a host starts and the ones it receives are measured apart. Mixed
+together, a busy server answering many clients would look like it is scanning
+their ephemeral ports.
 """
 
 import argparse
@@ -27,6 +28,8 @@ FEATURES = (
     "udp_ratio",
     "packets_per_flow",
     "bytes_per_flow",
+    "received_per_second",
+    "distinct_sources",
 )
 METADATA = ("window_start", "src")
 
@@ -58,7 +61,7 @@ class _Window:
 def extract(
     packets: Iterable[Packet], window_seconds: int = 30, labeller: Labeller | None = None
 ) -> Iterator[dict]:
-    """Yield one row per source and window. With a labeller, rows have a "label"."""
+    """Yield one row per host and window. With a labeller, rows have a "label"."""
     size = window_seconds * _NS
     windows: dict[int, _Window] = {}
     last_seen: dict[FlowKey, int] = {}  # keys are oriented from the flow's initiator
@@ -121,17 +124,26 @@ def _orient(
 def _rows(
     start: int, window: _Window, seconds: int, labeller: Labeller | None
 ) -> Iterator[dict]:
+    received: Counter[str] = Counter()
+    sources: dict[str, set[str]] = {}
     for src, flows in window.flows.items():
+        for key in flows:
+            received[key[2]] += 1
+            sources.setdefault(key[2], set()).add(src)
+
+    for src in sorted(window.flows.keys() | received.keys()):
+        flows = window.flows.get(src, {})
         ports = {(key[4], key[3]) for key in flows if key[3] is not None}
         host_ports = {(key[2], key[4], key[3]) for key in flows if key[3] is not None}
         per_host = Counter(host for host, _, _ in host_ports)
         tcp = sum(key[4] == TCP for key in flows)
-        total = len(flows)
+        started = len(flows)
+        total = started or 1  # a host that only receives gets zeros, not an error
         values = flows.values()
         row = {
             "window_start": start // _NS,
             "src": src,
-            "flows_per_second": total / seconds,
+            "flows_per_second": started / seconds,
             "distinct_ports": len(ports),
             "distinct_hosts": len({key[2] for key in flows}),
             "max_ports_per_host": max(per_host.values(), default=0),
@@ -142,6 +154,8 @@ def _rows(
             "udp_ratio": sum(key[4] == UDP for key in flows) / total,
             "packets_per_flow": sum(flow.packets for flow in values) / total,
             "bytes_per_flow": sum(flow.bytes for flow in values) / total,
+            "received_per_second": received[src] / seconds,
+            "distinct_sources": len(sources.get(src, ())),
         }
         if labeller is not None:
             seen = window.labels.get(src)

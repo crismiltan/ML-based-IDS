@@ -87,7 +87,7 @@ De más fácil a más difícil:
 
 1. **Mira los datos.** Abre `viernes_30s.csv`, filtra por la etiqueta `sS` y compara esas filas con otras `benign`. ¿Qué columnas cambian más?
 2. **Cambia el umbral.** Entrena con `--false-alarm-rate 0.01` y vuelve a evaluar. ¿Qué pasa con el recall y con la precisión?
-3. **Lee una prueba.** En `tests/test_features.py`, busca `test_server_answering_clients_gets_no_row`. ¿Qué error evita?
+3. **Lee una prueba.** En `tests/test_features.py`, busca `test_server_answering_clients_does_not_look_like_a_scanner`. ¿Qué error evita?
 4. **Quita características.** Deja solo cuatro o cinco en `FEATURES` y entrena de nuevo. ¿Mejora el modelo? Si eliges mirando el viernes, ¿puedes fiarte del resultado?
 5. **Añade una regla** en `rule_values`, dentro de `detector.py`.
 

@@ -104,6 +104,7 @@ def test_train_calibrate_and_detect(monkeypatch, tmp_path, capsys):
     run(monkeypatch, "calibrate", tmp_path / "a.joblib", table, tmp_path / "b.joblib")
     capsys.readouterr()
     run(monkeypatch, "detect", tmp_path / "b.joblib", capture)
-    [alert] = csv.DictReader(io.StringIO(capsys.readouterr().out))
-    assert (alert["src"], alert["model"]) == (SCANNER, "1")
+    alerts = {row["src"]: row for row in csv.DictReader(io.StringIO(capsys.readouterr().out))}
+    alert = alerts[SCANNER]
+    assert alert["model"] == "1"
     assert "ports_on_one_host" in alert["rules"]
