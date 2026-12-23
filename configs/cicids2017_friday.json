@@ -2,7 +2,9 @@
   "source": "https://www.unb.ca/cic/datasets/ids-2017.html",
   "notes": [
     "Labels are nmap scan codes, as published.",
-    "The page gives no time zone: America/Halifax is an assumption to check against the capture.",
+    "The page gives no time zone. America/Halifax is confirmed by the capture: SYN packets to about 1000 ports start and stop at the published minutes of sS and sT.",
+    "sF, sX, sN, sA, sL, sI and b leave no scan traffic in the capture, so they cannot be evaluated. The few packets seen at sN, sW and 15:24 (sR) do not look like those scans.",
+    "ddos is not a scan. It is listed so that it does not count as benign. The morning botnet (10:02-11:02) is not listed: leave it out of the evaluation.",
     "Attacker traffic reaches the victim through the firewall, which rewrites its address to 172.16.0.1.",
     "firewall_on 13:55-14:24 covers several short windows published separately."
   ],
@@ -34,6 +36,7 @@
     {"label": "sR", "start": "15:22", "end": "15:24"},
     {"label": "sL", "start": "15:25", "end": "15:25"},
     {"label": "sI", "start": "15:26", "end": "15:27"},
-    {"label": "b", "start": "15:28", "end": "15:29"}
+    {"label": "b", "start": "15:28", "end": "15:29"},
+    {"label": "ddos", "start": "15:56", "end": "16:16"}
   ]
 }
