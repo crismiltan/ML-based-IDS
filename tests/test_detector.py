@@ -65,6 +65,11 @@ def test_a_flooded_server_fires_only_the_dos_rule(detector):
     assert [name for name, hit in zip(RULES, fired) if hit] == ["received_connections"]
 
 
+def test_the_main_feature_explains_the_alert(detector):
+    flood = normal(1)[0] | {"received_per_second": 98}
+    assert detector.main_feature(to_matrix([flood])) == ["received_per_second"]
+
+
 def test_all_respect_the_false_alarm_rate_when_calibrating(detector):
     calibration = to_matrix(normal(1000, 1))
     for alert in detector.model_alerts(calibration).values():

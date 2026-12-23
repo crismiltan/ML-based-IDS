@@ -99,6 +99,15 @@ ml-ids calibrate models/cicids2017_monday.joblib normal.pcap mi_red.joblib
 ml-ids detect mi_red.joblib captura.pcap
 ```
 
+**3. O usa la interfaz gráfica.** Acepta una captura o una carpeta, y puede actualizarse cada 10 segundos mientras la captura sigue creciendo, por ejemplo en un laboratorio de GNS3:
+
+```bash
+pip install ".[gui]"
+streamlit run src/app.py
+```
+
+![Interfaz con el tráfico del viernes](docs/interfaz.png)
+
 Para entrenar desde cero con tu tráfico: `ml-ids train normal.pcap mi_modelo.joblib`.
 
 **Sobre los modelos guardados:** pueden ejecutar código al abrirse, así que usa solo los de confianza. También guardan estadísticas del tráfico con el que se entrenaron, sin IP, así que piénsalo antes de publicar uno de una red privada. El incluido se guardó con scikit-learn 1.10.0; si otra versión da problemas, entrénalo de nuevo.
@@ -126,6 +135,7 @@ python scripts/plot_results.py modelo.joblib viernes.csv configs/cicids2017_frid
 | `detector.py` | contiene los modelos, las reglas y sus límites |
 | `evaluate.py` | compara los detectores |
 | `cli.py` | reúne los comandos `train`, `calibrate` y `detect` |
+| `src/app.py` | muestra la interfaz gráfica |
 
 ## Créditos
 

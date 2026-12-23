@@ -111,6 +111,11 @@ class Detector:
             for name, scores in self.model_scores(matrix).items()
         }
 
+    def main_feature(self, matrix: np.ndarray) -> list[str]:
+        """Name the feature that is furthest from normal in each row."""
+        distance = np.abs(self.scaler.transform(np.log1p(matrix)))
+        return [FEATURES[i] for i in distance.argmax(axis=1)]
+
     def rule_alerts(self, matrix: np.ndarray) -> np.ndarray:
         """Return one column per rule, in the order of RULES."""
         return rule_values(matrix, self.window_seconds) > self.rule_thresholds

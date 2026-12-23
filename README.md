@@ -99,6 +99,15 @@ ml-ids calibrate models/cicids2017_monday.joblib normal.pcap my_network.joblib
 ml-ids detect my_network.joblib capture.pcap
 ```
 
+**3. Or use the graphical interface** (in Spanish). It takes a capture or a folder, and can refresh every 10 seconds while the capture is still growing, for example in a GNS3 lab:
+
+```bash
+pip install ".[gui]"
+streamlit run src/app.py
+```
+
+![The interface with Friday's traffic](docs/interfaz.png)
+
 To train from scratch on your own traffic: `ml-ids train normal.pcap my_model.joblib`.
 
 **About saved models:** they can run code when they are loaded, so only open the ones you trust. They also keep statistics of the traffic they were trained on, without addresses, so think twice before publishing one from a private network. The included one was saved with scikit-learn 1.10.0; if another version gives you trouble, train it again.
@@ -126,6 +135,7 @@ python scripts/plot_results.py model.joblib friday.csv configs/cicids2017_friday
 | `detector.py` | holds the models, the rules and their limits |
 | `evaluate.py` | compares the detectors |
 | `cli.py` | groups the `train`, `calibrate` and `detect` commands |
+| `src/app.py` | shows the graphical interface |
 
 ## Credits
 
