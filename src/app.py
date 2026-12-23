@@ -13,6 +13,7 @@ from ml_ids.pcap import newest_capture
 
 MODEL = Path(__file__).parents[1] / "models" / "cicids2017_monday.joblib"
 GNS3 = Path.home() / "GNS3" / "projects"
+LOCAL = ("localhost", "127.0.0.1", "::1")
 NORMAL, ALERT, INK = "#9aa0a6", "#ec4647", "#666666"
 REASONS = {
     "flows_per_second": "abre muchas conexiones",
@@ -159,6 +160,13 @@ def show(source: str, model: str, methods: list[str]) -> None:
 def main() -> None:
     st.set_page_config(page_title="IDS basado en anomalías", page_icon="🛡️", layout="wide")
     st.title("IDS basado en anomalías")
+    # It can open any file of this computer, so it must not be reachable from the network.
+    if st.get_option("server.address") not in LOCAL:
+        st.error(
+            "Por seguridad, la interfaz solo funciona en este equipo. Ábrela desde la carpeta "
+            "del repositorio, o añade `--server.address localhost`."
+        )
+        st.stop()
     with st.sidebar:
         source = st.text_input(
             "Captura o carpeta",
@@ -169,7 +177,11 @@ def main() -> None:
             "Avisar si lo detecta", ["kNN", "Reglas", "Isolation Forest"], default=["kNN", "Reglas"]
         )
         live = st.toggle("Actualizar cada 10 segundos", help="Para capturas que siguen creciendo.")
-        model = st.text_input("Modelo", value=str(MODEL))
+        model = st.text_input(
+            "Modelo",
+            value=str(MODEL),
+            help="Abre solo modelos de confianza: pueden ejecutar código.",
+        )
     st.fragment(run_every=10 if live else None)(show)(source, model, methods)
 
 

@@ -224,5 +224,7 @@ __marimo__/
 
 # Captures and derived data
 /data/
-*.pcap
-*.pcapng
+*.pcap*
+*.csv
+*.joblib
+!models/cicids2017_monday.joblib

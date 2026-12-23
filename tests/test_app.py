@@ -29,3 +29,9 @@ def test_wrong_inputs_are_explained(app, tmp_path):
     (tmp_path / "text.pcap").write_text("not a capture")
     app.sidebar.text_input[0].set_value(str(tmp_path / "text.pcap")).run()
     assert app.error and not app.exception
+
+
+def test_it_refuses_to_be_reachable_from_the_network(monkeypatch):
+    monkeypatch.setattr("streamlit.get_option", lambda name: "0.0.0.0")
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert app.error and not app.sidebar.text_input
