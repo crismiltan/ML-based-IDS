@@ -1,4 +1,4 @@
-"""Compare the model and the rules on a labelled feature table."""
+"""Compare the models and the rules on a labelled feature table."""
 
 import argparse
 import csv
@@ -36,7 +36,7 @@ def evaluate(detector: Detector, rows: Sequence[dict], schedule: Schedule) -> li
     labels = np.array([row["label"] for row in kept])
     attack = labels != BENIGN
     alerts = {
-        "model": detector.model_alerts(matrix),
+        **detector.model_alerts(matrix),
         "rules": detector.rule_alerts(matrix).any(axis=1),
     }
     results = []

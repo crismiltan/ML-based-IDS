@@ -6,7 +6,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .detector import RULES, Detector, to_matrix
+import numpy as np
+
+from .detector import MODELS, RULES, Detector, to_matrix
 from .features import extract
 from .pcap import read_packets
 
@@ -55,22 +57,16 @@ def detect(args: argparse.Namespace) -> None:
     rows = load_rows(args.capture, detector.window_seconds, detector.all_hosts)
     matrix = to_matrix(rows)
     writer = csv.writer(sys.stdout)
-    writer.writerow(["time_utc", "src", "model", "rules", "score"])
+    writer.writerow(["time_utc", "src", *MODELS, "rules"])
     if not rows:
         return
-    results = zip(
-        rows,
-        detector.model_alerts(matrix),
-        detector.rule_alerts(matrix),
-        detector.model_scores(matrix),
-    )
-    for row, model, rules, score in results:
-        if model or rules.any():
+    alerts = detector.model_alerts(matrix)
+    models = np.column_stack([alerts[name] for name in MODELS])
+    for row, model, rules in zip(rows, models, detector.rule_alerts(matrix)):
+        if model.any() or rules.any():
             time = datetime.fromtimestamp(int(row["window_start"]), timezone.utc)
             fired = "+".join(name for name, hit in zip(RULES, rules) if hit)
-            writer.writerow(
-                [f"{time:%Y-%m-%dT%H:%M:%SZ}", row["src"], int(model), fired, f"{score:.3f}"]
-            )
+            writer.writerow([f"{time:%Y-%m-%dT%H:%M:%SZ}", row["src"], *model.astype(int), fired])
 
 
 def main() -> None:

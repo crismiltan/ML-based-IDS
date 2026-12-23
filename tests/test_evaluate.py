@@ -18,12 +18,12 @@ def test_metrics():
 
 
 class FakeDetector:
-    """The model sees every port count over 10; the rules never fire."""
+    """The forest sees every port count over 10; the rules never fire."""
 
     window_seconds = 30
 
     def model_alerts(self, matrix):
-        return matrix[:, FEATURES.index("distinct_ports")] > 10
+        return {"forest": matrix[:, FEATURES.index("distinct_ports")] > 10}
 
     def rule_alerts(self, matrix):
         return np.zeros((len(matrix), 3), dtype=bool)
@@ -42,8 +42,8 @@ def test_excluded_windows_and_scan_types():
     ]
     schedule = Schedule(set(), set(), [], excluded=[(310, 320)])
     results = {(r["method"], r["scan"]): r for r in evaluate(FakeDetector(), rows, schedule)}
-    assert results["model", "all"]["windows"] == 3
-    assert results["model", "all"]["false_alarms"] == 0
-    assert results["model", "sS"]["recall"] == 0.5
-    assert results["model", "sU"]["recall"] == 1
+    assert results["forest", "all"]["windows"] == 3
+    assert results["forest", "all"]["false_alarms"] == 0
+    assert results["forest", "sS"]["recall"] == 0.5
+    assert results["forest", "sU"]["recall"] == 1
     assert results["rules", "all"]["recall"] == 0

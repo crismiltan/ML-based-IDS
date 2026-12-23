@@ -1,6 +1,11 @@
-"""The two detectors under comparison: an Isolation Forest and basic rules.
+"""The detectors under comparison: two scikit-learn models and basic rules.
 
-Both learn their thresholds from normal traffic only, for the same false alarm
+- forest: an Isolation Forest. It only cuts inside the range seen in training,
+  so it cannot tell a value just over that range from one far beyond it.
+- knn: the distance to the k-th most similar normal row, which does keep growing.
+- rules: one threshold per suspicious value.
+
+All of them learn their thresholds from normal traffic only, for the same false alarm
 rate. No attack is needed to train or calibrate, and any gap between them comes
 from the method, not from one of them being allowed more alarms.
 """
@@ -11,12 +16,16 @@ from pathlib import Path
 import joblib
 import numpy as np
 from sklearn.ensemble import IsolationForest
+from sklearn.neighbors import NearestNeighbors
+from sklearn.preprocessing import StandardScaler
 
 from .features import FEATURES
 
 # Each rule is "this value is unusually high for one host in one window".
 RULES = ("ports_on_one_host", "failed_connections", "protocols", "received_connections")
-FORMAT = 2
+MODELS = ("forest", "knn")
+NEIGHBOURS = 5
+FORMAT = 3
 
 
 def to_matrix(rows: Sequence[dict]) -> np.ndarray:
@@ -54,22 +63,27 @@ class Detector:
         self.all_hosts = all_hosts  # captures must be read as they were in training
         self.false_alarm_rate = false_alarm_rate
         self.forest = IsolationForest(n_estimators=300, random_state=seed)
-        self.model_threshold = np.inf
+        self.scaler = StandardScaler()  # distances need columns on the same scale
+        self.neighbours = NearestNeighbors(n_neighbors=NEIGHBOURS)
+        self.model_thresholds = dict.fromkeys(MODELS, np.inf)
         self.rule_thresholds = np.full(len(RULES), np.inf)
 
     def fit(self, normal: np.ndarray) -> "Detector":
-        """Train the forest. Call calibrate afterwards, with other normal traffic."""
-        self.forest.fit(np.log1p(normal))
+        """Train the models. Call calibrate afterwards, with other normal traffic."""
+        logs = np.log1p(normal)
+        self.forest.fit(logs)
+        self.neighbours.fit(self.scaler.fit_transform(logs))
         return self
 
     def calibrate(self, normal: np.ndarray) -> "Detector":
-        """Set both sets of thresholds from normal traffic, without retraining."""
+        """Set every threshold from normal traffic, without retraining."""
         needed = int(np.ceil(1 / self.false_alarm_rate))
         if len(normal) < needed:
             raise ValueError(f"Calibration needs at least {needed} rows, got {len(normal)}")
-        self.model_threshold = float(
-            np.quantile(self.model_scores(normal), 1 - self.false_alarm_rate, method="higher")
-        )
+        self.model_thresholds = {
+            name: float(np.quantile(scores, 1 - self.false_alarm_rate, method="higher"))
+            for name, scores in self.model_scores(normal).items()
+        }
         self.rule_thresholds = self._calibrate_rules(rule_values(normal, self.window_seconds))
         return self
 
@@ -85,12 +99,17 @@ class Detector:
                 low = middle
         return np.quantile(values, high, axis=0, method="higher")
 
-    def model_scores(self, matrix: np.ndarray) -> np.ndarray:
-        """Return how anomalous each row is. Higher is more anomalous."""
-        return -self.forest.score_samples(np.log1p(matrix))
+    def model_scores(self, matrix: np.ndarray) -> dict[str, np.ndarray]:
+        """Return how anomalous each row is for each model. Higher is more anomalous."""
+        logs = np.log1p(matrix)
+        distances, _ = self.neighbours.kneighbors(self.scaler.transform(logs))
+        return {"forest": -self.forest.score_samples(logs), "knn": distances[:, -1]}
 
-    def model_alerts(self, matrix: np.ndarray) -> np.ndarray:
-        return self.model_scores(matrix) > self.model_threshold
+    def model_alerts(self, matrix: np.ndarray) -> dict[str, np.ndarray]:
+        return {
+            name: scores > self.model_thresholds[name]
+            for name, scores in self.model_scores(matrix).items()
+        }
 
     def rule_alerts(self, matrix: np.ndarray) -> np.ndarray:
         """Return one column per rule, in the order of RULES."""

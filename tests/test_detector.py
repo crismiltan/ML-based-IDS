@@ -46,10 +46,17 @@ def detector():
     return Detector(60, 0.01).fit(to_matrix(normal(2000))).calibrate(to_matrix(normal(1000, 1)))
 
 
-def test_both_detect_a_fast_scan(detector):
+def test_all_detect_a_fast_scan(detector):
     scan = to_matrix([SCAN])
-    assert detector.model_alerts(scan).all()
+    assert all(alert.all() for alert in detector.model_alerts(scan).values())
     assert detector.rule_alerts(scan).any()
+
+
+def test_only_knn_keeps_growing_beyond_the_training_range(detector):
+    floods = to_matrix([QUIET | {"received_per_second": n} for n in (100, 10_000)])
+    scores = detector.model_scores(floods)
+    assert scores["forest"][0] == scores["forest"][1]
+    assert scores["knn"][1] > scores["knn"][0]
 
 
 def test_a_flooded_server_fires_only_the_dos_rule(detector):
@@ -58,9 +65,10 @@ def test_a_flooded_server_fires_only_the_dos_rule(detector):
     assert [name for name, hit in zip(RULES, fired) if hit] == ["received_connections"]
 
 
-def test_both_respect_the_false_alarm_rate_when_calibrating(detector):
+def test_all_respect_the_false_alarm_rate_when_calibrating(detector):
     calibration = to_matrix(normal(1000, 1))
-    assert 0 < detector.model_alerts(calibration).mean() <= 0.01
+    for alert in detector.model_alerts(calibration).values():
+        assert 0 < alert.mean() <= 0.01
     assert detector.rule_alerts(calibration).any(axis=1).mean() <= 0.01
 
 
@@ -77,7 +85,8 @@ def test_saved_detector_gives_the_same_scores(detector, tmp_path):
     detector.save(tmp_path / "m.joblib")
     loaded = Detector.load(tmp_path / "m.joblib")
     matrix = to_matrix(normal(20, 2) + [SCAN])
-    assert (loaded.model_scores(matrix) == detector.model_scores(matrix)).all()
+    for name, scores in detector.model_scores(matrix).items():
+        assert (loaded.model_scores(matrix)[name] == scores).all()
     assert (loaded.rule_thresholds == detector.rule_thresholds).all()
 
 
@@ -112,5 +121,5 @@ def test_train_calibrate_and_detect(monkeypatch, tmp_path, capsys):
     run(monkeypatch, "detect", tmp_path / "b.joblib", capture)
     alerts = {row["src"]: row for row in csv.DictReader(io.StringIO(capsys.readouterr().out))}
     alert = alerts[SCANNER]
-    assert alert["model"] == "1"
+    assert (alert["forest"], alert["knn"]) == ("1", "1")
     assert "ports_on_one_host" in alert["rules"]
