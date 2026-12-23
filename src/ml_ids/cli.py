@@ -3,6 +3,7 @@
 import argparse
 import csv
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import numpy as np
 
 from .detector import MODELS, RULES, Detector, to_matrix
 from .features import extract
-from .pcap import read_packets
+from .pcap import newest_capture, read_packets
 
 TRAIN_SHARE = 0.7  # the rest, which is later in time, sets the thresholds
 
@@ -64,9 +65,48 @@ def detect(args: argparse.Namespace) -> None:
     models = np.column_stack([alerts[name] for name in MODELS])
     for row, model, rules in zip(rows, models, detector.rule_alerts(matrix)):
         if model.any() or rules.any():
-            time = datetime.fromtimestamp(int(row["window_start"]), timezone.utc)
+            moment = datetime.fromtimestamp(int(row["window_start"]), timezone.utc)
             fired = "+".join(name for name, hit in zip(RULES, rules) if hit)
-            writer.writerow([f"{time:%Y-%m-%dT%H:%M:%SZ}", row["src"], *model.astype(int), fired])
+            writer.writerow([f"{moment:%Y-%m-%dT%H:%M:%SZ}", row["src"], *model.astype(int), fired])
+
+
+def new_alerts(detector: Detector, capture: Path, seen: set) -> list[str]:
+    """Describe the alerts that are not in `seen` yet, and add them to it."""
+    rows = load_rows(capture, detector.window_seconds, detector.all_hosts)
+    if not rows:
+        return []
+    matrix = to_matrix(rows)
+    knn = detector.model_alerts(matrix)["knn"]
+    lines = []
+    for row, model, rules, reason in zip(
+        rows, knn, detector.rule_alerts(matrix), detector.main_feature(matrix)
+    ):
+        key = (int(row["window_start"]), row["src"])
+        if key in seen or not (model or rules.any()):
+            continue
+        seen.add(key)
+        fired = [name for name, hit in zip(RULES, rules) if hit]
+        moment = datetime.fromtimestamp(key[0], timezone.utc)
+        lines.append(
+            f"ALERT  {moment:%H:%M:%S} UTC  {key[1]:<15}  main feature: {reason}"
+            f"  detectors: {', '.join(['knn'] * bool(model) + fired)}"
+        )
+    return lines
+
+
+def watch(args: argparse.Namespace) -> None:
+    detector = Detector.load(args.model)
+    print(f"Watching {args.folder}. Press Ctrl+C to stop.", flush=True)
+    seen: set = set()
+    try:
+        while True:
+            capture = newest_capture(args.folder)
+            if capture and capture.stat().st_size:
+                for line in new_alerts(detector, capture, seen):
+                    print(line, flush=True)
+            time.sleep(args.every)
+    except KeyboardInterrupt:
+        print()
 
 
 def main() -> None:
@@ -94,6 +134,12 @@ def main() -> None:
     sub.add_argument("model", type=Path)
     sub.add_argument("capture", type=Path)
     sub.set_defaults(run=detect)
+
+    sub = commands.add_parser("watch", help="follow a growing capture and print new alerts")
+    sub.add_argument("model", type=Path)
+    sub.add_argument("folder", type=Path, help="its newest capture is the one that is read")
+    sub.add_argument("--every", type=float, default=5, help="seconds between two readings")
+    sub.set_defaults(run=watch)
 
     args = parser.parse_args()
     try:

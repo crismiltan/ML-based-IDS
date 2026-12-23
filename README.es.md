@@ -108,6 +108,14 @@ streamlit run src/app.py
 
 ![Interfaz con el tráfico del viernes](docs/interfaz.png)
 
+**4. O ponlo como un nodo en GNS3.** Crea la imagen y añádela en GNS3 como contenedor Docker, con un adaptador y consola `telnet`:
+
+```bash
+docker build -t ml-ids -f gns3/Dockerfile .
+```
+
+Conecta el nodo a un **Ethernet hub** que esté en el camino del tráfico que quieras vigilar. Con un switch no sirve, porque solo envía cada trama a su destino. El nodo no necesita IP: escucha, y escribe los avisos en su consola. También guarda la captura (300 MB como mucho) en la carpeta del proyecto, y puedes abrirla con la interfaz.
+
 Para entrenar desde cero con tu tráfico: `ml-ids train normal.pcap mi_modelo.joblib`.
 
 **Sobre los modelos guardados:** pueden ejecutar código al abrirse, así que usa solo los de confianza. También guardan estadísticas del tráfico con el que se entrenaron, sin IP, así que piénsalo antes de publicar uno de una red privada. El incluido se guardó con scikit-learn 1.10.0; si otra versión da problemas, entrénalo de nuevo.
@@ -134,8 +142,9 @@ python scripts/plot_results.py modelo.joblib viernes.csv configs/cicids2017_frid
 | `labels.py` | marca los ataques del viernes, solo para evaluar |
 | `detector.py` | contiene los modelos, las reglas y sus límites |
 | `evaluate.py` | compara los detectores |
-| `cli.py` | reúne los comandos `train`, `calibrate` y `detect` |
+| `cli.py` | reúne los comandos `train`, `calibrate`, `detect` y `watch` |
 | `src/app.py` | muestra la interfaz gráfica |
+| `gns3/` | crea el nodo IDS para GNS3 |
 
 ## Créditos
 

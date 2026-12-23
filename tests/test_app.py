@@ -5,8 +5,7 @@ import pytest
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
 
-from ml_ids.pcap import PcapWriter
-from test_features import SCANNER, SERVER, SYN, tcp
+from test_features import SCANNER, write_scan
 
 APP = Path(__file__).parents[1] / "src" / "app.py"
 
@@ -14,15 +13,6 @@ APP = Path(__file__).parents[1] / "src" / "app.py"
 @pytest.fixture
 def app():
     return AppTest.from_file(str(APP), default_timeout=60).run()
-
-
-def write_scan(path, truncated=False):
-    with path.open("wb") as stream:
-        out = PcapWriter(stream, linktype=101)
-        for port in range(1, 1001):
-            out.write(tcp(port / 100, SCANNER, 50000, SERVER, port, SYN))
-        if truncated:
-            stream.write(b"\0" * 7)
 
 
 def test_a_folder_with_a_growing_capture_shows_the_scanner(app, tmp_path):

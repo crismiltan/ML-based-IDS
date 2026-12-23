@@ -4,7 +4,7 @@ from ipaddress import ip_address
 import pytest
 
 from ml_ids.features import FEATURES, METADATA, extract
-from ml_ids.pcap import Packet
+from ml_ids.pcap import Packet, PcapWriter
 
 SEC = 1_000_000_000
 T0 = 1_499_000_040 * SEC  # start of a 60 s window
@@ -21,6 +21,15 @@ def tcp(second, src, sport, dst, dport, flags, size=60):
 
 def by_source(rows):
     return {row["src"]: row for row in rows}
+
+
+def write_scan(path, truncated=False):
+    with path.open("wb") as stream:
+        out = PcapWriter(stream, linktype=101)
+        for port in range(1, 1001):
+            out.write(tcp(port / 100, SCANNER, 50000, SERVER, port, SYN))
+        if truncated:
+            stream.write(b"\0" * 7)
 
 
 def test_t0_is_aligned():

@@ -9,6 +9,7 @@ import streamlit as st
 
 from ml_ids.cli import load_rows
 from ml_ids.detector import RULES, Detector, to_matrix
+from ml_ids.pcap import newest_capture
 
 MODEL = Path(__file__).parents[1] / "models" / "cicids2017_monday.joblib"
 GNS3 = Path.home() / "GNS3" / "projects"
@@ -37,8 +38,7 @@ def find_capture(text: str) -> Path | None:
     """Accept a file, or a folder: then use its most recent capture."""
     path = Path(text.strip().strip("'\"")).expanduser()
     if path.is_dir():
-        captures = [p for ext in ("*.pcap", "*.pcapng") for p in path.rglob(ext)]
-        return max(captures, key=lambda p: p.stat().st_mtime, default=None)
+        return newest_capture(path)
     return path if path.is_file() else None
 
 

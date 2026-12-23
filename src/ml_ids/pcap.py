@@ -1,7 +1,9 @@
 """Streaming reader (pcap and pcapng) and pcap writer, with constant memory use."""
 
+import re
 import struct
 from collections.abc import Iterator
+from pathlib import Path
 from typing import BinaryIO, NamedTuple
 
 _PCAP_MAGIC = {
@@ -12,6 +14,7 @@ _PCAP_MAGIC = {
 }
 _PCAPNG_MAGIC = b"\x0a\x0d\x0d\x0a"
 _NS = 1_000_000_000
+_CAPTURE_NAME = re.compile(r"\.pcap(ng|\d+)?$")  # tcpdump -C adds a number
 
 
 class Packet(NamedTuple):
@@ -19,6 +22,12 @@ class Packet(NamedTuple):
     orig_len: int  # length on the wire, even if the capture was truncated
     linktype: int
     data: bytes
+
+
+def newest_capture(folder: Path) -> Path | None:
+    """Find the capture that was written last in a folder or its subfolders."""
+    captures = [path for path in folder.rglob("*.pcap*") if _CAPTURE_NAME.search(path.name)]
+    return max(captures, key=lambda path: path.stat().st_mtime, default=None)
 
 
 def read_packets(stream: BinaryIO) -> Iterator[Packet]:
