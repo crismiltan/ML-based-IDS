@@ -13,13 +13,13 @@ from .pcap import read_packets
 TRAIN_SHARE = 0.7  # the rest, which is later in time, sets the thresholds
 
 
-def load_rows(path: Path, window_seconds: int) -> list[dict]:
-    """Read a capture, or a feature table made with the same window length."""
+def load_rows(path: Path, window_seconds: int, all_hosts: bool = False) -> list[dict]:
+    """Read a capture, or a feature table made with the same options."""
     if path.suffix.lower() == ".csv":
         with path.open(newline="", encoding="utf-8") as stream:
             return list(csv.DictReader(stream))
     with path.open("rb") as stream:
-        return list(extract(read_packets(stream), window_seconds))
+        return list(extract(read_packets(stream), window_seconds, all_hosts=all_hosts))
 
 
 def split_by_time(rows: list[dict], share: float) -> tuple[list[dict], list[dict]]:
@@ -33,8 +33,9 @@ def split_by_time(rows: list[dict], share: float) -> tuple[list[dict], list[dict
 
 
 def train(args: argparse.Namespace) -> None:
-    training, calibration = split_by_time(load_rows(args.normal, args.window), TRAIN_SHARE)
-    detector = Detector(args.window, args.false_alarm_rate)
+    rows = load_rows(args.normal, args.window, args.all_hosts)
+    training, calibration = split_by_time(rows, TRAIN_SHARE)
+    detector = Detector(args.window, args.false_alarm_rate, all_hosts=args.all_hosts)
     detector.fit(to_matrix(training)).calibrate(to_matrix(calibration))
     detector.save(args.model)
     print(f"Trained on {len(training)} rows, calibrated on {len(calibration)}: {args.model}")
@@ -44,14 +45,14 @@ def calibrate(args: argparse.Namespace) -> None:
     detector = Detector.load(args.model)
     if args.false_alarm_rate is not None:
         detector.false_alarm_rate = args.false_alarm_rate
-    rows = load_rows(args.normal, detector.window_seconds)
+    rows = load_rows(args.normal, detector.window_seconds, detector.all_hosts)
     detector.calibrate(to_matrix(rows)).save(args.output)
     print(f"Calibrated on {len(rows)} rows: {args.output}")
 
 
 def detect(args: argparse.Namespace) -> None:
     detector = Detector.load(args.model)
-    rows = load_rows(args.capture, detector.window_seconds)
+    rows = load_rows(args.capture, detector.window_seconds, detector.all_hosts)
     matrix = to_matrix(rows)
     writer = csv.writer(sys.stdout)
     writer.writerow(["time_utc", "src", "model", "rules", "score"])
@@ -81,6 +82,9 @@ def main() -> None:
     sub.add_argument("model", type=Path)
     sub.add_argument("--window", type=int, default=30, help="window length in seconds")
     sub.add_argument("--false-alarm-rate", type=float, default=0.005)
+    sub.add_argument(
+        "--all-hosts", action="store_true", help="keep public addresses that only receive"
+    )
     sub.set_defaults(run=train)
 
     sub = commands.add_parser("calibrate", help="adapt the thresholds to your own network")

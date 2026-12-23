@@ -110,3 +110,13 @@ def test_addresses_are_not_features():
     row = next(extract([tcp(1, CLIENT, 1000, SERVER, 1, SYN)]))
     assert set(row) == set(METADATA) | set(FEATURES)
     assert not set(METADATA) & set(FEATURES)
+
+
+def test_public_addresses_that_only_receive_are_left_out():
+    website, attacker = "8.8.8.8", "1.1.1.1"
+    packets = [
+        tcp(1, CLIENT, 40000, website, 443, SYN),
+        tcp(2, attacker, 50000, SERVER, 22, SYN),
+    ]
+    assert set(by_source(extract(packets))) == {CLIENT, SERVER, attacker}
+    assert set(by_source(extract(packets, all_hosts=True))) == {CLIENT, SERVER, attacker, website}

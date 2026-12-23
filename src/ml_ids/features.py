@@ -3,12 +3,17 @@
 The flows that a host starts and the ones it receives are measured apart. Mixed
 together, a busy server answering many clients would look like it is scanning
 their ephemeral ports.
+
+Public addresses that only receive get no row by default. They are mostly sites
+that someone visited, and there are so many that they would hide the network.
 """
 
 import argparse
 import csv
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
+from functools import lru_cache
+from ipaddress import ip_address
 from pathlib import Path
 
 from .decode import TCP, UDP, Headers, decode
@@ -59,7 +64,10 @@ class _Window:
 
 
 def extract(
-    packets: Iterable[Packet], window_seconds: int = 30, labeller: Labeller | None = None
+    packets: Iterable[Packet],
+    window_seconds: int = 30,
+    labeller: Labeller | None = None,
+    all_hosts: bool = False,
 ) -> Iterator[dict]:
     """Yield one row per host and window. With a labeller, rows have a "label"."""
     size = window_seconds * _NS
@@ -77,7 +85,7 @@ def extract(
             for start in sorted(windows):
                 if start + size + _GRACE_NS > newest:
                     break
-                yield from _rows(start, windows.pop(start), window_seconds, labeller)
+                yield from _rows(start, windows.pop(start), window_seconds, labeller, all_hosts)
             if newest >= next_purge:
                 last_seen = {k: t for k, t in last_seen.items() if newest - t < _IDLE_NS}
                 next_purge = newest + _IDLE_NS
@@ -103,7 +111,7 @@ def extract(
                 window.labels.setdefault(headers.src, Counter())[label] += 1
 
     for start in sorted(windows):
-        yield from _rows(start, windows[start], window_seconds, labeller)
+        yield from _rows(start, windows[start], window_seconds, labeller, all_hosts)
 
 
 def _orient(
@@ -121,8 +129,13 @@ def _orient(
     return forward, True, True
 
 
+@lru_cache(maxsize=65_536)
+def _is_private(address: str) -> bool:
+    return ip_address(address).is_private
+
+
 def _rows(
-    start: int, window: _Window, seconds: int, labeller: Labeller | None
+    start: int, window: _Window, seconds: int, labeller: Labeller | None, all_hosts: bool
 ) -> Iterator[dict]:
     received: Counter[str] = Counter()
     sources: dict[str, set[str]] = {}
@@ -131,7 +144,8 @@ def _rows(
             received[key[2]] += 1
             sources.setdefault(key[2], set()).add(src)
 
-    for src in sorted(window.flows.keys() | received.keys()):
+    receivers = {host for host in received if all_hosts or _is_private(host)}
+    for src in sorted(window.flows.keys() | receivers):
         flows = window.flows.get(src, {})
         ports = {(key[4], key[3]) for key in flows if key[3] is not None}
         host_ports = {(key[2], key[4], key[3]) for key in flows if key[3] is not None}
@@ -163,7 +177,13 @@ def _rows(
         yield row
 
 
-def write_csv(source: Path, target: Path, window_seconds: int, schedule: Schedule | None) -> int:
+def write_csv(
+    source: Path,
+    target: Path,
+    window_seconds: int,
+    schedule: Schedule | None,
+    all_hosts: bool = False,
+) -> int:
     """Write the feature table of a capture and return its number of rows."""
     columns = [*METADATA, *FEATURES] + (["label"] if schedule else [])
     rows = 0
@@ -171,7 +191,7 @@ def write_csv(source: Path, target: Path, window_seconds: int, schedule: Schedul
         writer = csv.DictWriter(dst, columns)
         writer.writeheader()
         labeller = schedule.label if schedule else None
-        for row in extract(read_packets(src), window_seconds, labeller):
+        for row in extract(read_packets(src), window_seconds, labeller, all_hosts):
             writer.writerow(row)
             rows += 1
     return rows
@@ -183,11 +203,14 @@ def main() -> None:
     parser.add_argument("target", type=Path)
     parser.add_argument("--window", type=int, default=30, help="window length in seconds")
     parser.add_argument("--schedule", type=Path, help="JSON of known scans, to add labels")
+    parser.add_argument(
+        "--all-hosts", action="store_true", help="keep public addresses that only receive"
+    )
     args = parser.parse_args()
     if args.window <= 0:
         parser.error("--window must be positive")
     schedule = Schedule.load(args.schedule) if args.schedule else None
-    rows = write_csv(args.source, args.target, args.window, schedule)
+    rows = write_csv(args.source, args.target, args.window, schedule, args.all_hosts)
     print(f"{rows} rows written to {args.target}")
 
 

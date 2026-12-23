@@ -34,10 +34,17 @@ def rule_values(matrix: np.ndarray, window_seconds: int) -> np.ndarray:
 
 
 class Detector:
-    def __init__(self, window_seconds: int, false_alarm_rate: float = 0.005, seed: int = 0):
+    def __init__(
+        self,
+        window_seconds: int,
+        false_alarm_rate: float = 0.005,
+        seed: int = 0,
+        all_hosts: bool = False,
+    ):
         if not 0 < false_alarm_rate < 1:
             raise ValueError("false_alarm_rate must be between 0 and 1")
         self.window_seconds = window_seconds
+        self.all_hosts = all_hosts  # captures must be read as they were in training
         self.false_alarm_rate = false_alarm_rate
         self.forest = IsolationForest(n_estimators=300, random_state=seed)
         self.model_threshold = np.inf
