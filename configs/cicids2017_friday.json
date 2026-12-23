@@ -18,6 +18,13 @@
     "192.168.10.50",
     "205.174.165.68"
   ],
+  "exclude": [
+    {"start": "10:02", "end": "11:02", "reason": "botnet, not a scan"},
+    {"start": "14:57", "end": "15:07", "reason": "sF, sX, sN and sP leave no scan traffic"},
+    {"start": "15:16", "end": "15:21", "reason": "sA and sW leave no scan traffic"},
+    {"start": "15:24", "end": "15:29", "reason": "end of sR, then sL, sI and b, which leave no scan traffic"},
+    {"start": "15:56", "end": "16:16", "reason": "ddos, not a scan"}
+  ],
   "scans": [
     {"label": "firewall_on", "start": "13:55", "end": "14:24"},
     {"label": "firewall_on", "start": "14:33", "end": "14:33"},

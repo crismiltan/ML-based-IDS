@@ -56,7 +56,7 @@ class _Window:
 
 
 def extract(
-    packets: Iterable[Packet], window_seconds: int = 60, labeller: Labeller | None = None
+    packets: Iterable[Packet], window_seconds: int = 30, labeller: Labeller | None = None
 ) -> Iterator[dict]:
     """Yield one row per source and window. With a labeller, rows have a "label"."""
     size = window_seconds * _NS
@@ -167,7 +167,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Turn a capture into a feature table (CSV)")
     parser.add_argument("source", type=Path)
     parser.add_argument("target", type=Path)
-    parser.add_argument("--window", type=int, default=60, help="window length in seconds")
+    parser.add_argument("--window", type=int, default=30, help="window length in seconds")
     parser.add_argument("--schedule", type=Path, help="JSON of known scans, to add labels")
     args = parser.parse_args()
     if args.window <= 0:

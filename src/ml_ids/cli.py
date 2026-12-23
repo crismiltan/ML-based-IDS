@@ -1,0 +1,106 @@
+"""Command line: train, calibrate and use the detectors."""
+
+import argparse
+import csv
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .detector import RULES, Detector, to_matrix
+from .features import extract
+from .pcap import read_packets
+
+TRAIN_SHARE = 0.7  # the rest, which is later in time, sets the thresholds
+
+
+def load_rows(path: Path, window_seconds: int) -> list[dict]:
+    """Read a capture, or a feature table made with the same window length."""
+    if path.suffix.lower() == ".csv":
+        with path.open(newline="", encoding="utf-8") as stream:
+            return list(csv.DictReader(stream))
+    with path.open("rb") as stream:
+        return list(extract(read_packets(stream), window_seconds))
+
+
+def split_by_time(rows: list[dict], share: float) -> tuple[list[dict], list[dict]]:
+    """Split without sharing any window between the two parts."""
+    windows = sorted({int(row["window_start"]) for row in rows})
+    if len(windows) < 2:
+        raise ValueError("The capture is too short: it has fewer than two windows")
+    cut = windows[min(max(int(len(windows) * share), 1), len(windows) - 1)]
+    before = [row for row in rows if int(row["window_start"]) < cut]
+    return before, [row for row in rows if int(row["window_start"]) >= cut]
+
+
+def train(args: argparse.Namespace) -> None:
+    training, calibration = split_by_time(load_rows(args.normal, args.window), TRAIN_SHARE)
+    detector = Detector(args.window, args.false_alarm_rate)
+    detector.fit(to_matrix(training)).calibrate(to_matrix(calibration))
+    detector.save(args.model)
+    print(f"Trained on {len(training)} rows, calibrated on {len(calibration)}: {args.model}")
+
+
+def calibrate(args: argparse.Namespace) -> None:
+    detector = Detector.load(args.model)
+    if args.false_alarm_rate is not None:
+        detector.false_alarm_rate = args.false_alarm_rate
+    rows = load_rows(args.normal, detector.window_seconds)
+    detector.calibrate(to_matrix(rows)).save(args.output)
+    print(f"Calibrated on {len(rows)} rows: {args.output}")
+
+
+def detect(args: argparse.Namespace) -> None:
+    detector = Detector.load(args.model)
+    rows = load_rows(args.capture, detector.window_seconds)
+    matrix = to_matrix(rows)
+    writer = csv.writer(sys.stdout)
+    writer.writerow(["time_utc", "src", "model", "rules", "score"])
+    if not rows:
+        return
+    results = zip(
+        rows,
+        detector.model_alerts(matrix),
+        detector.rule_alerts(matrix),
+        detector.model_scores(matrix),
+    )
+    for row, model, rules, score in results:
+        if model or rules.any():
+            time = datetime.fromtimestamp(int(row["window_start"]), timezone.utc)
+            fired = "+".join(name for name, hit in zip(RULES, rules) if hit)
+            writer.writerow(
+                [f"{time:%Y-%m-%dT%H:%M:%SZ}", row["src"], int(model), fired, f"{score:.3f}"]
+            )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="ml-ids", description=__doc__)
+    commands = parser.add_subparsers(required=True)
+
+    sub = commands.add_parser("train", help="train on a capture of normal traffic")
+    sub.add_argument("normal", type=Path)
+    sub.add_argument("model", type=Path)
+    sub.add_argument("--window", type=int, default=30, help="window length in seconds")
+    sub.add_argument("--false-alarm-rate", type=float, default=0.005)
+    sub.set_defaults(run=train)
+
+    sub = commands.add_parser("calibrate", help="adapt the thresholds to your own network")
+    sub.add_argument("model", type=Path)
+    sub.add_argument("normal", type=Path, help="capture of normal traffic of your network")
+    sub.add_argument("output", type=Path)
+    sub.add_argument("--false-alarm-rate", type=float)
+    sub.set_defaults(run=calibrate)
+
+    sub = commands.add_parser("detect", help="print the alerts of a capture as CSV")
+    sub.add_argument("model", type=Path)
+    sub.add_argument("capture", type=Path)
+    sub.set_defaults(run=detect)
+
+    args = parser.parse_args()
+    try:
+        args.run(args)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"ml-ids: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

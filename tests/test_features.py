@@ -32,7 +32,7 @@ def test_closed_port_scan():
     for port in range(1, 101):
         packets.append(tcp(port / 10, SCANNER, 50000, SERVER, port, SYN))
         packets.append(tcp(port / 10, SERVER, port, SCANNER, 50000, RST_ACK))
-    [row] = extract(packets)
+    [row] = extract(packets, 60)
     assert row["src"] == SCANNER
     assert row["distinct_ports"] == row["max_ports_per_host"] == 100
     assert row["distinct_hosts"] == 1
@@ -67,7 +67,7 @@ def test_flow_direction_survives_a_window_change():
         tcp(70, SERVER, 443, CLIENT, 40000, ACK),
         tcp(71, CLIENT, 40000, SERVER, 443, ACK),
     ]
-    rows = list(extract(packets))
+    rows = list(extract(packets, 60))
     assert [(r["src"], r["odd_start_ratio"]) for r in rows] == [(CLIENT, 0), (CLIENT, 0)]
 
 
@@ -77,7 +77,7 @@ def test_slightly_late_packets_stay_in_their_window():
         tcp(62, CLIENT, 1000, SERVER, 2, SYN),
         tcp(59.5, CLIENT, 1000, SERVER, 3, SYN),
     ]
-    assert [row["distinct_ports"] for row in extract(packets)] == [2, 1]
+    assert [row["distinct_ports"] for row in extract(packets, 60)] == [2, 1]
 
 
 def test_labels_mark_only_the_scanner():

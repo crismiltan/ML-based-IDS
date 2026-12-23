@@ -38,3 +38,11 @@ def test_only_attacker_to_victim_is_a_scan():
 def test_overlapping_scans_are_rejected():
     with pytest.raises(ValueError):
         Schedule({ATTACKER}, {VICTIM}, [Scan("a", 0, 10), Scan("b", 5, 15)])
+
+
+def test_windows_touching_an_excluded_period():
+    schedule = Schedule.load(CONFIG)
+    assert not schedule.is_excluded(at("14:56:30"), at("14:57:00"))
+    assert schedule.is_excluded(at("14:56:45"), at("14:57:15"))
+    assert schedule.is_excluded(at("15:07:30"), at("15:08:00"))
+    assert not schedule.is_excluded(at("15:08:00"), at("15:08:30"))

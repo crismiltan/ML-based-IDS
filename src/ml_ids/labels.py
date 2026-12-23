@@ -22,7 +22,14 @@ class Scan(NamedTuple):
 
 
 class Schedule:
-    def __init__(self, attackers: set[str], victims: set[str], scans: list[Scan]):
+    def __init__(
+        self,
+        attackers: set[str],
+        victims: set[str],
+        scans: list[Scan],
+        excluded: list[tuple[float, float]] | None = None,
+    ):
+        self.excluded = excluded or []
         self.attackers = {str(ip_address(ip)) for ip in attackers}
         self.victims = {str(ip_address(ip)) for ip in victims}
         self.scans = sorted(scans, key=lambda scan: scan.start)
@@ -39,11 +46,12 @@ class Schedule:
         def local(clock: str) -> datetime:
             return datetime.fromisoformat(f"{raw['date']}T{clock}").replace(tzinfo=zone)
 
-        scans = [
-            Scan(s["label"], local(s["start"]).timestamp(), (local(s["end"]) + _MINUTE).timestamp())
-            for s in raw["scans"]
-        ]
-        return cls(set(raw["attackers"]), set(raw["victims"]), scans)
+        def span(entry: dict) -> tuple[float, float]:
+            return local(entry["start"]).timestamp(), (local(entry["end"]) + _MINUTE).timestamp()
+
+        scans = [Scan(entry["label"], *span(entry)) for entry in raw["scans"]]
+        excluded = [span(entry) for entry in raw.get("exclude", [])]
+        return cls(set(raw["attackers"]), set(raw["victims"]), scans, excluded)
 
     def label(self, timestamp: float, src: str, dst: str) -> str:
         """Return the scan type of a packet sent by the attacker, or "benign"."""
@@ -53,3 +61,7 @@ class Schedule:
             if scan.start <= timestamp < scan.end:
                 return scan.label
         return BENIGN
+
+    def is_excluded(self, start: float, end: float) -> bool:
+        """Tell if a window touches a period that must be left out of the evaluation."""
+        return any(start < last and end > first for first, last in self.excluded)
