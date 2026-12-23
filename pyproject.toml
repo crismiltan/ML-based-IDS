@@ -15,6 +15,7 @@ dev = ["pytest"]
 
 [project.scripts]
 ml-ids-trim = "ml_ids.trim:main"
+ml-ids-features = "ml_ids.features:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

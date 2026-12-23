@@ -23,8 +23,8 @@ class Scan(NamedTuple):
 
 class Schedule:
     def __init__(self, attackers: set[str], victims: set[str], scans: list[Scan]):
-        self.attackers = {ip_address(ip) for ip in attackers}
-        self.victims = {ip_address(ip) for ip in victims}
+        self.attackers = {str(ip_address(ip)) for ip in attackers}
+        self.victims = {str(ip_address(ip)) for ip in victims}
         self.scans = sorted(scans, key=lambda scan: scan.start)
         for previous, current in zip(self.scans, self.scans[1:]):
             if current.start < previous.end:
@@ -47,7 +47,7 @@ class Schedule:
 
     def label(self, timestamp: float, src: str, dst: str) -> str:
         """Return the scan type of a packet sent by the attacker, or "benign"."""
-        if ip_address(src) not in self.attackers or ip_address(dst) not in self.victims:
+        if src not in self.attackers or dst not in self.victims:
             return BENIGN
         for scan in self.scans:
             if scan.start <= timestamp < scan.end:

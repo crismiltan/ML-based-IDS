@@ -1,6 +1,7 @@
 """Decode the link, IP and transport headers that the detector needs."""
 
 import struct
+from functools import lru_cache
 from ipaddress import ip_address
 from typing import NamedTuple
 
@@ -16,6 +17,11 @@ class Headers(NamedTuple):
     sport: int | None  # None if the protocol has no ports, or they were cut off
     dport: int | None
     tcp_flags: int | None
+
+
+@lru_cache(maxsize=65_536)
+def _text(address: bytes) -> str:
+    return str(ip_address(address))
 
 
 def decode(linktype: int, data: bytes) -> Headers | None:
@@ -53,4 +59,4 @@ def decode(linktype: int, data: bytes) -> Headers | None:
         sport, dport = struct.unpack_from(">HH", data, offset)
         if proto == TCP and len(data) >= offset + 14:
             flags = data[offset + 13]
-    return Headers(str(ip_address(src)), str(ip_address(dst)), proto, sport, dport, flags)
+    return Headers(_text(src), _text(dst), proto, sport, dport, flags)
