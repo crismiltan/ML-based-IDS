@@ -63,6 +63,22 @@ Para que la comparación sea justa, los tres ajustan sus límites con tráfico n
 
 **Nadie detecta la botnet.** Cada equipo infectado hace una conexión pequeña cada 10 o 101 segundos. En 30 segundos no hay nada raro que ver. Lo que la delata es el ritmo, y mis características no lo miden.
 
+## La prueba en GNS3
+
+También lo probé fuera del dataset, en un laboratorio mío de GNS3: un Kali que ataca a otro, un router MikroTik y el IDS como un nodo más, con port mirroring. Usé el modelo tal como salió del lunes, sin calibrarlo para esa red.
+
+| Ataque | Atacante detectado por |
+|---|---|
+| `nmap -sS` | kNN, Isolation Forest y reglas |
+| `nmap -sT` y `nmap -sV`, seguidos | kNN, Isolation Forest y reglas |
+| `nmap -sU` | kNN, Isolation Forest y reglas |
+| `nmap -sO` | kNN y reglas |
+| Inundación SYN con `hping3` (unos 360 paquetes por segundo) | kNN, Isolation Forest y reglas |
+
+![Los ataques del laboratorio en la interfaz](docs/gns3.png)
+
+Los 12 avisos coinciden con los ataques, y no hubo ninguno en los casi 40 minutos anteriores. Es una prueba pequeña: poco tráfico normal, una sola víctima sin servicios abiertos y ataques parecidos a los del dataset. Demuestra que funciona en otra red, no cuánto acierta.
+
 ## Qué he aprendido
 
 1. Un modelo necesita una referencia sencilla con la que compararse. Sin las reglas, un 81 % parecería mejor de lo que es.
@@ -75,7 +91,7 @@ Para que la comparación sea justa, los tres ajustan sus límites con tráfico n
 - **Es una sola red**, con 48 ventanas de escaneo y un DDoS contra una única víctima. Los porcentajes son orientativos.
 - **Algunas falsas alarmas no lo son del todo.** En los escaneos solo etiqueto al atacante, y 23 de las 83 falsas alarmas de kNN son la víctima mientras la atacaban.
 - **No puede ver** ARP poisoning ni DNS poisoning, porque no lee paquetes ARP ni el contenido de las respuestas DNS.
-- **Analiza capturas guardadas**, no tráfico en vivo.
+- **No es instantáneo.** Analiza capturas; el nodo de GNS3 relee la suya cada 5 segundos. Avisa, pero no bloquea.
 
 ## Cómo usarlo
 
@@ -114,7 +130,21 @@ streamlit run src/app.py
 docker build -t ml-ids -f gns3/Dockerfile .
 ```
 
-Conecta el nodo a un **Ethernet hub** que esté en el camino del tráfico que quieras vigilar. Con un switch no sirve, porque solo envía cada trama a su destino. El nodo no necesita IP: escucha, y escribe los avisos en su consola. También guarda la captura (300 MB como mucho) en la carpeta del proyecto, y puedes abrirla con la interfaz.
+El nodo tiene que recibir una copia del tráfico, y el Ethernet switch de GNS3 no puede dársela. Usa **Open vSwitch** (la imagen `gns3/openvswitch`) con port mirroring. Este comando copia el tráfico de todos los puertos al del IDS, aquí `eth2`; `<switch>` es el contenedor, que puedes ver con `docker ps`:
+
+```bash
+docker exec <switch> ovs-vsctl -- --id=@p get port eth2 -- --id=@m create mirror name=ids select-all=true output-port=@p -- set bridge br0 mirrors=@m
+```
+
+Si solo quieres una prueba rápida, un **Ethernet hub** también sirve.
+
+El nodo no necesita IP: escucha, y escribe los avisos en su consola. También guarda la captura (300 MB como mucho) en la carpeta del proyecto. Para verla en la interfaz, dale la ruta que muestra este comando y activa la actualización:
+
+```bash
+docker inspect -f '{{range .Mounts}}{{println .Source}}{{end}}' <nodo IDS> | grep captures
+```
+
+Úsalo solo en redes tuyas o con permiso.
 
 Para entrenar desde cero con tu tráfico: `ml-ids train normal.pcap mi_modelo.joblib`.
 
