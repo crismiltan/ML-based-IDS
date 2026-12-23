@@ -1,0 +1,39 @@
+{
+  "source": "https://www.unb.ca/cic/datasets/ids-2017.html",
+  "notes": [
+    "Labels are nmap scan codes, as published.",
+    "The page gives no time zone: America/Halifax is an assumption to check against the capture.",
+    "Attacker traffic reaches the victim through the firewall, which rewrites its address to 172.16.0.1.",
+    "firewall_on 13:55-14:24 covers several short windows published separately."
+  ],
+  "date": "2017-07-07",
+  "timezone": "America/Halifax",
+  "attackers": [
+    "172.16.0.1",
+    "205.174.165.73"
+  ],
+  "victims": [
+    "192.168.10.50",
+    "205.174.165.68"
+  ],
+  "scans": [
+    {"label": "firewall_on", "start": "13:55", "end": "14:24"},
+    {"label": "firewall_on", "start": "14:33", "end": "14:33"},
+    {"label": "firewall_on", "start": "14:35", "end": "14:35"},
+    {"label": "sS", "start": "14:51", "end": "14:53"},
+    {"label": "sT", "start": "14:54", "end": "14:56"},
+    {"label": "sF", "start": "14:57", "end": "14:59"},
+    {"label": "sX", "start": "15:00", "end": "15:02"},
+    {"label": "sN", "start": "15:03", "end": "15:05"},
+    {"label": "sP", "start": "15:06", "end": "15:07"},
+    {"label": "sV", "start": "15:08", "end": "15:10"},
+    {"label": "sU", "start": "15:11", "end": "15:12"},
+    {"label": "sO", "start": "15:13", "end": "15:15"},
+    {"label": "sA", "start": "15:16", "end": "15:18"},
+    {"label": "sW", "start": "15:19", "end": "15:21"},
+    {"label": "sR", "start": "15:22", "end": "15:24"},
+    {"label": "sL", "start": "15:25", "end": "15:25"},
+    {"label": "sI", "start": "15:26", "end": "15:27"},
+    {"label": "b", "start": "15:28", "end": "15:29"}
+  ]
+}

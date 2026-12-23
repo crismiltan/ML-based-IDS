@@ -1,0 +1,40 @@
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from ml_ids.labels import BENIGN, Scan, Schedule
+
+CONFIG = Path(__file__).parents[1] / "configs" / "cicids2017_friday.json"
+ATTACKER, VICTIM = "172.16.0.1", "192.168.10.50"
+
+
+def at(clock):
+    return datetime.fromisoformat(f"2017-07-07T{clock}-03:00").timestamp()
+
+
+@pytest.mark.parametrize(
+    "clock, expected",
+    [
+        ("14:50:59", BENIGN),
+        ("14:51:00", "sS"),
+        ("14:53:59", "sS"),
+        ("14:54:00", "sT"),
+        ("15:11:30", "sU"),
+        ("15:30:00", BENIGN),
+    ],
+)
+def test_friday_schedule(clock, expected):
+    assert Schedule.load(CONFIG).label(at(clock), ATTACKER, VICTIM) == expected
+
+
+def test_only_attacker_to_victim_is_a_scan():
+    schedule = Schedule.load(CONFIG)
+    now = at("14:52:00")
+    assert schedule.label(now, VICTIM, ATTACKER) == BENIGN
+    assert schedule.label(now, "192.168.10.8", VICTIM) == BENIGN
+
+
+def test_overlapping_scans_are_rejected():
+    with pytest.raises(ValueError):
+        Schedule({ATTACKER}, {VICTIM}, [Scan("a", 0, 10), Scan("b", 5, 15)])
