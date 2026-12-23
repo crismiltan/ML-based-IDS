@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+plots = ["matplotlib>=3.7"]
 
 [project.scripts]
 ml-ids = "ml_ids.cli:main"
