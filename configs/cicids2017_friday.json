@@ -4,7 +4,7 @@
     "Labels are nmap scan codes, as published.",
     "The page gives no time zone. America/Halifax is confirmed by the capture: SYN packets to about 1000 ports start and stop at the published minutes of sS and sT.",
     "sF, sX, sN, sA, sL, sI and b leave no scan traffic in the capture, so they cannot be evaluated. The few packets seen at sN, sW and 15:24 (sR) do not look like those scans.",
-    "ddos is not a scan. It is listed so that it does not count as benign. The morning botnet (10:02-11:02) is not listed: leave it out of the evaluation.",
+    "ddos is not a scan. Its victim is labelled too. The morning botnet (10:02-11:02) is not listed: leave it out of the evaluation.",
     "Attacker traffic reaches the victim through the firewall, which rewrites its address to 172.16.0.1.",
     "firewall_on 13:55-14:24 covers several short windows published separately."
   ],
@@ -22,8 +22,7 @@
     {"start": "10:02", "end": "11:02", "reason": "botnet, not a scan"},
     {"start": "14:57", "end": "15:07", "reason": "sF, sX, sN and sP leave no scan traffic"},
     {"start": "15:16", "end": "15:21", "reason": "sA and sW leave no scan traffic"},
-    {"start": "15:24", "end": "15:29", "reason": "end of sR, then sL, sI and b, which leave no scan traffic"},
-    {"start": "15:56", "end": "16:16", "reason": "ddos, not a scan"}
+    {"start": "15:24", "end": "15:29", "reason": "end of sR, then sL, sI and b, which leave no scan traffic"}
   ],
   "scans": [
     {"label": "firewall_on", "start": "13:55", "end": "14:24"},

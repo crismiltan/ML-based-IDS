@@ -15,8 +15,8 @@ from sklearn.ensemble import IsolationForest
 from .features import FEATURES
 
 # Each rule is "this value is unusually high for one host in one window".
-RULES = ("ports_on_one_host", "failed_connections", "protocols")
-FORMAT = 1
+RULES = ("ports_on_one_host", "failed_connections", "protocols", "received_connections")
+FORMAT = 2
 
 
 def to_matrix(rows: Sequence[dict]) -> np.ndarray:
@@ -30,7 +30,14 @@ def rule_values(matrix: np.ndarray, window_seconds: int) -> np.ndarray:
     column = {name: matrix[:, i] for i, name in enumerate(FEATURES)}
     flows = column["flows_per_second"] * window_seconds
     failed = np.maximum(column["unanswered_ratio"], column["reset_ratio"]) * flows
-    return np.column_stack([column["max_ports_per_host"], failed, column["distinct_protocols"]])
+    return np.column_stack(
+        [
+            column["max_ports_per_host"],
+            failed,
+            column["distinct_protocols"],
+            column["received_per_second"],
+        ]
+    )
 
 
 class Detector:

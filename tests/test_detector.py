@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from ml_ids import cli
-from ml_ids.detector import Detector, to_matrix
+from ml_ids.detector import RULES, Detector, to_matrix
 from ml_ids.features import FEATURES
 from ml_ids.pcap import PcapWriter
 from test_features import SCANNER, SERVER, SYN, tcp
@@ -50,6 +50,12 @@ def test_both_detect_a_fast_scan(detector):
     scan = to_matrix([SCAN])
     assert detector.model_alerts(scan).all()
     assert detector.rule_alerts(scan).any()
+
+
+def test_a_flooded_server_fires_only_the_dos_rule(detector):
+    victim = to_matrix([QUIET | {"received_per_second": 98}])
+    [fired] = detector.rule_alerts(victim)
+    assert [name for name, hit in zip(RULES, fired) if hit] == ["received_connections"]
 
 
 def test_both_respect_the_false_alarm_rate_when_calibrating(detector):
