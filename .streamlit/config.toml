@@ -1,0 +1,6 @@
+# Only this computer can open the interface.
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false

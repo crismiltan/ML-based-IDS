@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Captures and derived data
+/data/
+*.pcap*
+*.csv
+*.joblib
+!models/cicids2017_monday.joblib

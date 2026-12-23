@@ -1,0 +1,49 @@
+{
+  "source": "https://www.unb.ca/cic/datasets/ids-2017.html",
+  "notes": [
+    "Labels are nmap scan codes, as published.",
+    "The page gives no time zone. America/Halifax is confirmed by the capture: SYN packets to about 1000 ports start and stop at the published minutes of sS and sT.",
+    "sF, sX, sN, sA, sL, sI and b leave no scan traffic in the capture, so they cannot be evaluated. The few packets seen at sN, sW and 15:24 (sR) do not look like those scans.",
+    "ddos is not a scan. Its victim is labelled too.",
+    "botnet: the page gives 10:02-11:02, but in the capture the infected hosts keep calling 205.174.165.73 until 17:01. Every host that calls it is labelled, at any time.",
+    "Attacker traffic reaches the victim through the firewall, which rewrites its address to 172.16.0.1.",
+    "firewall_on 13:55-14:24 covers several short windows published separately."
+  ],
+  "date": "2017-07-07",
+  "timezone": "America/Halifax",
+  "attackers": [
+    "172.16.0.1",
+    "205.174.165.73"
+  ],
+  "victims": [
+    "192.168.10.50",
+    "205.174.165.68"
+  ],
+  "control_servers": {"205.174.165.73": "botnet"},
+  "exclude": [
+    {"start": "14:57", "end": "15:07", "reason": "sF, sX, sN and sP leave no scan traffic"},
+    {"start": "15:16", "end": "15:21", "reason": "sA and sW leave no scan traffic"},
+    {"start": "15:24", "end": "15:29", "reason": "end of sR, then sL, sI and b, which leave no scan traffic"}
+  ],
+  "scans": [
+    {"label": "firewall_on", "start": "13:55", "end": "14:24"},
+    {"label": "firewall_on", "start": "14:33", "end": "14:33"},
+    {"label": "firewall_on", "start": "14:35", "end": "14:35"},
+    {"label": "sS", "start": "14:51", "end": "14:53"},
+    {"label": "sT", "start": "14:54", "end": "14:56"},
+    {"label": "sF", "start": "14:57", "end": "14:59"},
+    {"label": "sX", "start": "15:00", "end": "15:02"},
+    {"label": "sN", "start": "15:03", "end": "15:05"},
+    {"label": "sP", "start": "15:06", "end": "15:07"},
+    {"label": "sV", "start": "15:08", "end": "15:10"},
+    {"label": "sU", "start": "15:11", "end": "15:12"},
+    {"label": "sO", "start": "15:13", "end": "15:15"},
+    {"label": "sA", "start": "15:16", "end": "15:18"},
+    {"label": "sW", "start": "15:19", "end": "15:21"},
+    {"label": "sR", "start": "15:22", "end": "15:24"},
+    {"label": "sL", "start": "15:25", "end": "15:25"},
+    {"label": "sI", "start": "15:26", "end": "15:27"},
+    {"label": "b", "start": "15:28", "end": "15:29"},
+    {"label": "ddos", "start": "15:56", "end": "16:16", "mark_victim": true}
+  ]
+}
